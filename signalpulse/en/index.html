@@ -515,7 +515,7 @@ a{color:inherit;text-decoration:none}
     <div class="price-card hot">
       <div class="pc-badge">Most picked</div>
       <div class="pc-name">Pro</div>
-      <div class="pc-price">₩9,900<span>/ month · ≈ $7</span></div>
+      <div class="pc-price">$9<span>/ 30 days</span></div>
       <div class="pc-desc">Every symbol live + Telegram alerts</div>
       <ul>
         <li><b>All 150 symbols</b> scanned</li>
@@ -525,7 +525,7 @@ a{color:inherit;text-decoration:none}
         <li>CSV export of every signal</li>
         <li>Monthly backtest report (PDF)</li>
       </ul>
-      <button class="btn btn-primary btn-block" id="proBtn">Get Pro key</button>
+      <button class="btn btn-primary btn-block" id="proBtn">Get Pro key — $9</button>
       <div class="pc-note">7-day refund if it is not for you</div>
     </div>
 
@@ -542,10 +542,10 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
 
-  <p class="disc" id="payNote">Card checkout is still manual: request a key and you get a payment link (card or PayPal) plus your key within 24 hours. Stripe/Gumroad checkout is being set up — the request button is the working route today.</p>
+  <p class="disc" id="payNote">Card checkout runs on Gumroad: pay $9 and the license key is emailed to you the moment the payment clears. Paste it into <b>License</b> in the top bar and 30 days of Pro opens in that browser — no account, no install. Card not working? Request a key and you get another payment link plus the key within 24 hours.</p>
 
   <div class="faq">
-    <details><summary>What do I actually get?</summary><p>One license key, like <code>SP-XXXX-XXXX</code>. Paste it into <b>License</b> in the top bar and Pro opens in that browser until the key expires.</p></details>
+    <details><summary>What do I actually get?</summary><p>One license key. Paying by card returns a Gumroad key like <code>6F0E4C97-B72A4E69-A11BF6C4-AF6517E7</code>; paste it into <b>License</b> in the top bar, it is checked against Gumroad when you enter it, and Pro opens for 30 days in that browser. Older offline keys look like <code>SP-XXXX-XXXX</code> and keep working until they expire.</p></details>
     <details><summary>How do the Telegram alerts work?</summary><p>A Pro key comes with a bot invite. When a setup fires you get one message with symbol, setup, entry, target and invalidation. The free channel posts two signals a day.</p></details>
     <details><summary>Do you need my exchange account or API keys?</summary><p>No. SignalPulse only reads public market data. No exchange login, no API key, no orders placed for you. You place your own trades.</p></details>
     <details><summary>Why these four setups?</summary><p>Ten years and 34,568 samples, keeping only the rules where cutting at -20% and taking half off at +5% defended 89–92% of trades. It is about location and risk, not prediction.</p></details>
@@ -604,6 +604,12 @@ const CONFIG = {
   tickMs: 30000,
   scanMs: 180000,
   licenseSalt: 'SP|2026|pulse-radar|v1',
+  gumroad: {
+    url: 'https://stockmaster838.gumroad.com/l/signalpulse-pro',
+    productId: 'iQ4jvrOyc7M05cdPg0lAKg==',
+    api: 'https://api.gumroad.com/v2/licenses/verify',
+    days: 30
+  },
   links: {
     repo: 'https://github.com/wwe5001389-bot/wwe5001389-bot.github.io',
     issues: 'https://github.com/wwe5001389-bot/wwe5001389-bot.github.io/issues/new?title=Pro%20key%20request',
@@ -646,6 +652,7 @@ function toast(msg) {
 
 /* ---------------- license ---------------- */
 const LS_KEY = 'sp_license_v1';
+const LS_GUMROAD = 'sp_gumroad_v1';
 function fnv1a(str) {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -666,7 +673,58 @@ function parseKey(raw) {
   if (exp < dayIndex()) return { ok: false, msg: 'Key expired on ' + new Date(EPOCH + exp * 86400000).toISOString().slice(0, 10) };
   return { ok: true, exp: exp };
 }
-function isPro() { const k = localStorage.getItem(LS_KEY); return !!(k && parseKey(k).ok); }
+/* Gumroad key: 32 hex characters in hyphenated groups (6F0E4C97-B72A4E69-A11BF6C4-AF6517E7) */
+function isGumroadKey(raw) {
+  const k = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!k || k.indexOf('-') < 0) return false;
+  if (/^SP-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(k)) return false;
+  return /^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(k) && k.replace(/-/g, '').length >= 12;
+}
+function gumroadRecord() {
+  try { const r = JSON.parse(localStorage.getItem(LS_GUMROAD) || 'null'); return r && r.exp ? r : null; } catch (e) { return null; }
+}
+function gumroadUntil() { const r = gumroadRecord(); return r && r.exp > Date.now() ? r.exp : 0; }
+function gumroadExpText(ts) { return new Date(ts).toISOString().slice(0, 10); }
+function isPro() { const k = localStorage.getItem(LS_KEY); return !!(gumroadUntil() || (k && parseKey(k).ok)); }
+
+/* Check a Gumroad license key against the product. api.gumroad.com allows CORS (*). */
+async function verifyGumroad(raw) {
+  const key = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const body = new URLSearchParams({
+    product_id: CONFIG.gumroad.productId,
+    license_key: key,
+    increment_uses_count: 'false'
+  });
+  let r;
+  try {
+    r = await fetchT(CONFIG.gumroad.api, { method: 'POST', body: body, cache: 'no-store' }, 15000);
+  } catch (e) {
+    return { ok: false, msg: 'Could not reach Gumroad to check the key. Check your connection or ad blocker and try again.' };
+  }
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = null; }
+  if (!data) return { ok: false, msg: 'Gumroad returned an unreadable answer (HTTP ' + r.status + ')' };
+  if (data.success !== true) {
+    return { ok: false, msg: data.message ? 'Gumroad: ' + data.message : 'No purchase matches that key. Paste the key exactly as it is in the receipt email.' };
+  }
+  const p = data.purchase || {};
+  if (p.refunded) return { ok: false, msg: 'That purchase was refunded' };
+  if (p.chargebacked || p.disputed) return { ok: false, msg: 'That payment was charged back or is disputed' };
+  if (p.product_id && p.product_id !== CONFIG.gumroad.productId) return { ok: false, msg: 'That key belongs to a different product' };
+  return { ok: true, key: key, purchase: p };
+}
+/* Re-entering the same key never extends it: the 30 days run from the first activation. */
+function activateGumroad(key, purchase) {
+  const k = String(key || '').trim().toUpperCase();
+  const old = gumroadRecord();
+  const first = old && old.key === k && old.first ? old.first : Date.now();
+  const rec = {
+    key: k, first: first, exp: first + CONFIG.gumroad.days * 86400000, checked: Date.now(),
+    email: (purchase && purchase.email) || ''
+  };
+  localStorage.setItem(LS_GUMROAD, JSON.stringify(rec));
+  return rec;
+}
 
 /* ---------------- API ---------------- */
 const api = {
@@ -1359,42 +1417,73 @@ function openModal(html) {
 function licenseModal() {
   const k = localStorage.getItem(LS_KEY);
   const st = k ? parseKey(k) : null;
+  const gu = gumroadUntil();
+  const guRec = gumroadRecord();
+  const status = gu
+    ? 'Pro active · Gumroad 30-day licence · expires ' + gumroadExpText(gu)
+    : (st && st.ok ? 'Pro active · expires ' + new Date(EPOCH + st.exp * 86400000).toISOString().slice(0, 10)
+      : 'Free mode · only the top ' + CONFIG.freeVisible + ' cards are open');
+  const cur = gu && guRec ? guRec.key : (k && st && st.ok ? k : '');
   openModal(`
     <h3>License</h3>
-    <p>${st && st.ok ? 'Pro active · expires ' + new Date(EPOCH + st.exp * 86400000).toISOString().slice(0, 10) : 'Free mode · only the top ' + CONFIG.freeVisible + ' cards are open'}</p>
-    <input id="licInput" placeholder="SP-XXXX-XXXX" value="${k && st && st.ok ? esc(k) : ''}">
+    <p>${status}</p>
+    <input id="licInput" placeholder="SP-XXXX-XXXX or Gumroad key" value="${esc(cur)}">
     <button class="btn btn-primary btn-block" id="licApply">Apply key</button>
     <div class="msg" id="licMsg"></div>
-    <p style="margin-top:14px">No key yet? <a href="#pricing" style="color:var(--mint);font-weight:700" id="goPro">Get a Pro key — ₩9,900/mo</a></p>
-    ${st && st.ok ? '<button class="btn btn-ghost btn-block" id="licOff">Remove license</button>' : ''}
+    <p style="margin-top:14px">No key yet? <a href="#pricing" style="color:var(--mint);font-weight:700" id="goPro">Get Pro — $9 / 30 days</a></p>
+    ${gu || (st && st.ok) ? '<button class="btn btn-ghost btn-block" id="licOff">Remove license</button>' : ''}
   `);
-  $('#licApply').onclick = () => {
-    const v = $('#licInput').value;
+  $('#licApply').onclick = async () => {
+    const v = $('#licInput').value.trim();
+    const msg = $('#licMsg');
+    if (isGumroadKey(v)) {
+      const btn = $('#licApply');
+      btn.disabled = true; btn.textContent = 'Checking with Gumroad…';
+      msg.style.color = 'var(--tx3)'; msg.textContent = 'Looking up your Gumroad purchase';
+      const g = await verifyGumroad(v);
+      btn.disabled = false; btn.textContent = 'Apply key';
+      if (!g.ok) { msg.style.color = 'var(--up)'; msg.textContent = g.msg; return; }
+      const rec = activateGumroad(g.key, g.purchase);
+      msg.style.color = 'var(--mint)'; msg.textContent = 'Pro unlocked for 30 days · expires ' + gumroadExpText(rec.exp);
+      setTimeout(() => { $('#modal').hidden = true; refreshAll(); toast('Pro active · 30 days'); }, 900);
+      return;
+    }
     const p = parseKey(v);
-    if (!p.ok) { $('#licMsg').style.color = 'var(--up)'; $('#licMsg').textContent = p.msg; return; }
+    if (!p.ok) { msg.style.color = 'var(--up)'; msg.textContent = p.msg; return; }
     localStorage.setItem(LS_KEY, v.trim().toUpperCase());
-    $('#licMsg').style.color = 'var(--mint)'; $('#licMsg').textContent = 'Pro unlocked';
+    msg.style.color = 'var(--mint)'; msg.textContent = 'Pro unlocked';
     setTimeout(() => { $('#modal').hidden = true; refreshAll(); }, 700);
   };
   $('#goPro').onclick = (e) => { e.preventDefault(); $('#modal').hidden = true; proModal(); };
-  const off = $('#licOff'); if (off) off.onclick = () => { localStorage.removeItem(LS_KEY); $('#modal').hidden = true; refreshAll(); toast('Switched to free mode'); };
+  const off = $('#licOff'); if (off) off.onclick = () => { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_GUMROAD); $('#modal').hidden = true; refreshAll(); toast('Switched to free mode'); };
 }
 function proModal() {
   const L = CONFIG.links || {};
-  const body = `
-    <p><b>₩9,900 / month</b> · 7-day refund if it is not for you · license key, nothing to install</p>
+  const G = CONFIG.gumroad || {};
+  const body = G.url ? `
+    <p><b>$9</b> for a 30-day Pro licence · card or PayPal · 7-day refund, no questions</p>
+    <a class="btn btn-primary btn-block" href="${esc(G.url)}" target="_blank" rel="noopener" id="gumroadGo">Get Pro key — $9</a>
+    <div class="msg" style="color:var(--tx3);margin-top:8px;font-size:12px">Gumroad emails the <b>license key the moment you pay</b>. Paste it into <b>License</b> in the top bar and Pro opens in that browser. No account, no install.</div>
+    <ol>
+      <li>Tap <b>Get Pro key</b> → pay by card or PayPal</li>
+      <li>Open the Gumroad receipt → copy the license key</li>
+      <li>Paste it into <b>License</b> → 30 days of Pro, all 150 symbols</li>
+    </ol>
+    <p style="margin-top:12px;font-size:11px;color:var(--tx3)">Trouble paying by card? Open a <a href="${esc(L.issues || '#')}" target="_blank" rel="noopener" style="color:var(--mint);font-weight:700" id="payGo">key request</a> and you get another payment link plus the key within 24 hours.</p>
+  ` : `
+    <p><b>$9 / 30 days</b> · 7-day refund if it is not for you · license key, nothing to install</p>
     <ol>
       <li>Open a <b>Pro key request</b> — one line about what you trade is enough</li>
       <li>You get a payment link (card or PayPal) back, usually within <b>24 hours</b></li>
       <li>Paste the key into <b>License</b> in the top bar and Pro opens in that browser</li>
     </ol>
-    <a class="btn btn-primary btn-block" href="${esc(L.issues)}" target="_blank" rel="noopener" id="payGo">Request a Pro key →</a>
-    <div class="msg" style="color:var(--tx3);margin-top:10px;font-size:12px">Card checkout (Stripe/Gumroad) is still being set up, so there is no checkout button to dead-end on. The request above is the working route.</div>
-    <p style="margin-top:12px;font-size:11px;color:var(--tx3)">Lifetime is ₩99,000, one payment — ask for it in the same request.</p>
+    <a class="btn btn-primary btn-block" href="${esc(L.issues || '#')}" target="_blank" rel="noopener" id="payGo">Request a Pro key →</a>
   `;
   openModal(`<h3>Get a Pro key</h3>${body}`);
   const go = $('#payGo');
   if (go) go.onclick = () => toast('Opening a key request on GitHub');
+  const gr = $('#gumroadGo');
+  if (gr) gr.onclick = () => toast('Paste the key from your receipt into License');
 }
 
 /* ---------------- refresh ---------------- */

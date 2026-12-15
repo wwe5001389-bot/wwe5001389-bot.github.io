@@ -80,12 +80,17 @@ Add `?demo=1` to force the built-in demo dataset when your network blocks the ex
 
 ## License keys
 
-Pro is unlocked by a key shaped `SP-XXXX-XXXX`: the first block is the expiry day encoded in
-base36, the second is an FNV-1a checksum with a salt. Validation runs in the browser, so treat it
-as a speed bump, not DRM — anyone who reads the source can forge a key. `src/app.js` in this repo
-ships with a placeholder salt; the deployed build uses its own.
+Pro is unlocked by a license key. Card and PayPal checkout is on Gumroad:
+**https://stockmaster838.gumroad.com/l/signalpulse-pro** — $9 for 30 days, and the key is emailed the
+moment the payment clears. Entering it in the app posts to `https://api.gumroad.com/v2/licenses/verify`
+(`product_id`, `license_key`, `increment_uses_count=false`) and unlocks Pro for 30 days when the
+purchase exists and is not refunded, charged back or disputed.
 
-Get a key: https://github.com/wwe5001389-bot/wwe5001389-bot.github.io/issues (₩9,900/month, ₩99,000 lifetime).
+There is also an offline key shaped `SP-XXXX-XXXX` (expiry day in base36 plus an FNV-1a checksum with
+a salt), used for manual sales. Validation runs in the browser, so treat it as a speed bump, not DRM —
+anyone who reads the source can forge one.
+
+Card not going through? Open an issue: https://github.com/wwe5001389-bot/wwe5001389-bot.github.io/issues
 
 ## Layout
 
