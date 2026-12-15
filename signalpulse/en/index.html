@@ -515,7 +515,7 @@ a{color:inherit;text-decoration:none}
     <div class="price-card hot">
       <div class="pc-badge">Most picked</div>
       <div class="pc-name">Pro</div>
-      <div class="pc-price">$9<span>/ 30 days</span></div>
+      <div class="pc-price">$7<span>/ 30 days</span></div>
       <div class="pc-desc">Every symbol live + Telegram alerts</div>
       <ul>
         <li><b>All 150 symbols</b> scanned</li>
@@ -525,7 +525,7 @@ a{color:inherit;text-decoration:none}
         <li>CSV export of every signal</li>
         <li>Monthly backtest report (PDF)</li>
       </ul>
-      <button class="btn btn-primary btn-block" id="proBtn">Get Pro key — $9</button>
+      <button class="btn btn-primary btn-block" id="proBtn">Get Pro key — $7</button>
       <div class="pc-note">7-day refund if it is not for you</div>
     </div>
 
@@ -542,7 +542,7 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
 
-  <p class="disc" id="payNote">Card checkout runs on Gumroad: pay $9 and the license key is emailed to you the moment the payment clears. Paste it into <b>License</b> in the top bar and 30 days of Pro opens in that browser — no account, no install. Card not working? Request a key and you get another payment link plus the key within 24 hours.</p>
+  <p class="disc" id="payNote">Card checkout runs on Gumroad: pay $7 and the license key is emailed to you the moment the payment clears. Paste it into <b>License</b> in the top bar and 30 days of Pro opens in that browser — no account, no install. Card not working? Request a key and you get another payment link plus the key within 24 hours.</p>
 
   <div class="faq">
     <details><summary>What do I actually get?</summary><p>One license key. Paying by card returns a Gumroad key like <code>6F0E4C97-B72A4E69-A11BF6C4-AF6517E7</code>; paste it into <b>License</b> in the top bar, it is checked against Gumroad when you enter it, and Pro opens for 30 days in that browser. Older offline keys look like <code>SP-XXXX-XXXX</code> and keep working until they expire.</p></details>
@@ -1180,7 +1180,7 @@ function signalCard(r, idx, locked) {
       <span class="mini-lbl">${TECH[main.id].tf} · ${label}</span>
     </div>`;
   return `<article class="sig ${st} ${state.sel === r.sym ? 'sel' : ''} ${locked ? 'locked' : ''}" data-sym="${r.sym}">
-      ${locked ? '<div class="lock-cta"><span class="lk">🔒</span> Unlock with Pro <small>$9 / 30 days</small></div>' : ''}
+      ${locked ? '<div class="lock-cta"><span class="lk">🔒</span> Unlock with Pro <small>$7 / 30 days</small></div>' : ''}
       ${body}
     </article>`;
 }
@@ -1430,7 +1430,7 @@ function licenseModal() {
     <input id="licInput" placeholder="SP-XXXX-XXXX or Gumroad key" value="${esc(cur)}">
     <button class="btn btn-primary btn-block" id="licApply">Apply key</button>
     <div class="msg" id="licMsg"></div>
-    <p style="margin-top:14px">No key yet? <a href="#pricing" style="color:var(--mint);font-weight:700" id="goPro">Get Pro — $9 / 30 days</a></p>
+    <p style="margin-top:14px">No key yet? <a href="#pricing" style="color:var(--mint);font-weight:700" id="goPro">Get Pro — $7 / 30 days</a></p>
     ${gu || (st && st.ok) ? '<button class="btn btn-ghost btn-block" id="licOff">Remove license</button>' : ''}
   `);
   $('#licApply').onclick = async () => {
@@ -1461,8 +1461,8 @@ function proModal() {
   const L = CONFIG.links || {};
   const G = CONFIG.gumroad || {};
   const body = G.url ? `
-    <p><b>$9</b> for a 30-day Pro licence · card or PayPal · 7-day refund, no questions</p>
-    <a class="btn btn-primary btn-block" href="${esc(G.url)}" target="_blank" rel="noopener" id="gumroadGo">Get Pro key — $9</a>
+    <p><b>$7</b> for a 30-day Pro licence · card or PayPal · 7-day refund, no questions</p>
+    <a class="btn btn-primary btn-block" href="${esc(G.url)}" target="_blank" rel="noopener" id="gumroadGo">Get Pro key — $7</a>
     <div class="msg" style="color:var(--tx3);margin-top:8px;font-size:12px">Gumroad emails the <b>license key the moment you pay</b>. Paste it into <b>License</b> in the top bar and Pro opens in that browser. No account, no install.</div>
     <ol>
       <li>Tap <b>Get Pro key</b> → pay by card or PayPal</li>
@@ -1471,7 +1471,7 @@ function proModal() {
     </ol>
     <p style="margin-top:12px;font-size:11px;color:var(--tx3)">Trouble paying by card? Open a <a href="${esc(L.issues || '#')}" target="_blank" rel="noopener" style="color:var(--mint);font-weight:700" id="payGo">key request</a> and you get another payment link plus the key within 24 hours.</p>
   ` : `
-    <p><b>$9 / 30 days</b> · 7-day refund if it is not for you · license key, nothing to install</p>
+    <p><b>$7 / 30 days</b> · 7-day refund if it is not for you · license key, nothing to install</p>
     <ol>
       <li>Open a <b>Pro key request</b> — one line about what you trade is enough</li>
       <li>You get a payment link (card or PayPal) back, usually within <b>24 hours</b></li>

@@ -81,7 +81,7 @@ Add `?demo=1` to force the built-in demo dataset when your network blocks the ex
 ## License keys
 
 Pro is unlocked by a license key. Card and PayPal checkout is on Gumroad:
-**https://stockmaster838.gumroad.com/l/signalpulse-pro** — $9 for 30 days, and the key is emailed the
+**https://stockmaster838.gumroad.com/l/signalpulse-pro** — $7 for 30 days, and the key is emailed the
 moment the payment clears. Entering it in the app posts to `https://api.gumroad.com/v2/licenses/verify`
 (`product_id`, `license_key`, `increment_uses_count=false`) and unlocks Pro for 30 days when the
 purchase exists and is not refunded, charged back or disputed.
