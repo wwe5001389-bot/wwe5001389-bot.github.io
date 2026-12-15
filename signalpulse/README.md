@@ -85,7 +85,7 @@ base36, the second is an FNV-1a checksum with a salt. Validation runs in the bro
 as a speed bump, not DRM — anyone who reads the source can forge a key. `src/app.js` in this repo
 ships with a placeholder salt; the deployed build uses its own.
 
-Get a key: https://github.com/wwe5001389-bot/signalpulse/issues (₩9,900/month, ₩99,000 lifetime).
+Get a key: https://github.com/wwe5001389-bot/wwe5001389-bot.github.io/issues (₩9,900/month, ₩99,000 lifetime).
 
 ## Layout
 
