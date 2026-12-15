@@ -917,7 +917,7 @@ const state = {
 function demoData() {
   const seedList = [
     ['RIVERUSDT', 18.4], ['FIGHTUSDT', 22.7], ['EDENUSDT', 16.2], ['TAIKO3USDT', 31.5], ['SAP1ENUSDT', 15.6],
-    ['ZECUSDT', 9.2], ['SOLUSDT', 4.1], ['DOGEUSDT', 2.6], ['XRPUSDT', 1.8], ['SUIUSDT', 6.4]
+    ['BTCUSDT', -1.7], ['ETHUSDT', -3.1], ['ZECUSDT', 9.2], ['SOLUSDT', 4.1], ['DOGEUSDT', 2.6]
   ];
   const rand = (a, b) => a + Math.random() * (b - a);
   const tickers = seedList.map(([s, c]) => {
@@ -933,6 +933,14 @@ function demoData() {
       const o = p, c = o * (1 + rand(-1.2, 1.5) / 100 + (i === n - 14 ? 0.045 : 0));
       arr.push({ t: Date.now() - (n - i) * 900000, o, h: Math.max(o, c) * (1 + rand(0, .5) / 100), l: Math.min(o, c) * (1 - rand(0, .5) / 100), c, v: rand(80, 160) * (i === n - 14 ? 3.4 : 1), qv: 1e6 });
       p = c;
+    }
+    // 세력봉(14봉 전) 뒤로는 중심값 근처에서 눌림·반전하는 모양으로 만든다 → 데모에서 타점이 뜬다
+    const fi = n - 14;
+    const center = (arr[fi].o + arr[fi].c) / 2;
+    for (let i = fi + 1; i < n; i++) {
+      const w = center * (1 + (i === n - 1 ? 0.009 : ((i % 3) - 1) * 0.004));
+      arr[i].o = w * 0.9985; arr[i].c = w; arr[i].h = w * 1.004; arr[i].l = w * 0.994;
+      arr[i].v = rand(55, 85);
     }
     return arr;
   };
