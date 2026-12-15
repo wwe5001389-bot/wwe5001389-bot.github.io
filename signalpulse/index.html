@@ -789,33 +789,46 @@ function techMA(cd, price, gateOk, id, band) {
   const pulled = hi >= ma20 * 1.02;
   const crash = ((last.c / prev.c) - 1) * 100 < -5;
   const aligned = isFinite(ma60) ? ma20 >= ma60 * 0.995 : true;
+  // 거래량 마름: 최근 봉이 직전 5봉 평균의 85% 이하 (눌림 뒤 상승 반전의 전제)
+  let vs = 0;
+  for (let i = Math.max(0, n - 6); i < n - 1; i++) vs += cd[i].v;
+  const vAvg = vs / 5;
+  const dried = last.v <= vAvg * 0.9;
   let state = 'off';
-  if (gateOk && up && pulled && !crash && aligned && dist >= -band && dist <= band && reversal) state = 'entry';
+  if (gateOk && up && pulled && !crash && aligned && dried && dist >= -band && dist <= band && reversal) state = 'entry';
   else if (gateOk && up && dist >= -(band + 2) && dist <= (band + 2)) state = 'near';
   return {
     id: id, state: state, dist: dist, entry: ma20, ma20: ma20, target1: ma20 * 1.05,
-    target2: ma20 * 1.10, fail: ma20 * 0.80,
-    note: state === 'entry' ? '20선 지지 · 반전 양봉' : '20선까지 ' + pct(dist)
+    target2: ma20 * 1.10, fail: ma20 * 0.80, volRatio: vAvg ? last.v / vAvg : null,
+    note: state === 'entry' ? '20선 지지 · 거래량 마름 · 반전 양봉' : '20선까지 ' + pct(dist)
   };
 }
 
 function techRetest(cd, price, gateOk) {
   const n = cd.length;
   if (n < 40) return { id: '4', state: 'off' };
-  let level = -Infinity, bIdx = -1;
-  for (let i = n - 30; i <= n - 6; i++) { if (cd[i].h > level) { level = cd[i].h; } }
-  for (let i = n - 30; i < n - 1; i++) {
-    if (cd[i].c > level && i > n - 12) { bIdx = i; break; }
-  }
+  // 돌파 기준선: 최근 30봉 중 6봉 전까지의 최고가
+  let level = -Infinity;
+  for (let i = n - 30; i <= n - 6; i++) { if (cd[i].h > level) level = cd[i].h; }
+  let bIdx = -1;
+  for (let i = n - 12; i < n - 1; i++) { if (cd[i].c > level) { bIdx = i; break; } }
   if (bIdx < 0) return { id: '4', state: 'off' };
-  let touched = false;
-  for (let i = bIdx + 1; i < n; i++) if (cd[i].l <= level * 1.012) touched = true;
+  const ma20 = smaAt(cd, 20);
+  if (!isFinite(ma20) || level < ma20) return { id: '4', state: 'off' };   // 20선 위 돌파만
+  let postHigh = -Infinity, touchIdx = -1;
+  for (let i = bIdx + 1; i < n; i++) {
+    postHigh = Math.max(postHigh, cd[i].h);
+    if (cd[i].l <= level * 1.006) touchIdx = i;   // 지지 전환 리테스트
+  }
+  if (postHigh < level * 1.008) return { id: '4', state: 'off' };          // 돌파 뒤 못 뻗으면 제외
+  const recentTouch = touchIdx >= n - 5;
   const dist = (price - level) / level * 100;
   const last = cd[n - 1], prev = cd[n - 2];
   const reversal = last.c > last.o || last.c > prev.c;
+  const gaveBack = (postHigh - price) / postHigh * 100;                    // 고점 대비 되돌림
   let state = 'off';
-  if (gateOk && touched && dist >= -0.6 && dist <= 1.6 && reversal) state = 'entry';
-  else if (gateOk && touched && dist >= -2 && dist <= 3) state = 'near';
+  if (gateOk && recentTouch && dist >= -0.4 && dist <= 1.2 && reversal && gaveBack >= 0.8) state = 'entry';
+  else if (gateOk && recentTouch && dist >= -2 && dist <= 3) state = 'near';
   return {
     id: '4', state: state, dist: dist, entry: level, target1: level * 1.05,
     target2: level * 1.10, fail: level * 0.80,
@@ -965,7 +978,15 @@ async function scanAll() {
       $('#stampText').textContent = '스캔 ' + d + '/' + n;
     });
 
-    state.results = results.filter(Boolean).sort((a, b) => b.score - a.score || b.qv - a.qv);
+    state.results = results.filter(Boolean).sort((a, b) => {
+      const ea = a.techs.filter(t => t.state === 'entry').length;
+      const eb = b.techs.filter(t => t.state === 'entry').length;
+      if (ea !== eb) return eb - ea;
+      const da = Math.min.apply(null, a.techs.filter(t => t.state !== 'off' && t.dist != null).map(t => Math.abs(t.dist)).concat([99]));
+      const db = Math.min.apply(null, b.techs.filter(t => t.state !== 'off' && t.dist != null).map(t => Math.abs(t.dist)).concat([99]));
+      if (da !== db) return da - db;
+      return b.qv - a.qv;
+    });
     state.lastScan = Date.now();
     renderSignals();
     if (!state.chart.sym && state.results.length) openChart(state.results[0].sym, pickTech(state.results[0]));
@@ -1038,6 +1059,8 @@ function signalCard(r, idx, locked) {
   const main = entries[0] || near[0] || r.techs[0];
   const st = entries.length ? 'entry' : near.length ? 'near' : 'off';
   const label = entries.length ? '타점' : near.length ? '접근' : '대기';
+  const MASK = '$•••';
+  const V = s => (locked ? MASK : s);
   const distTxt = main.dist == null ? '–' : pct(main.dist);
   const body = `
     <div class="sig-body">
@@ -1048,18 +1071,18 @@ function signalCard(r, idx, locked) {
         ${r.gateDay ? '<span class="tag on">일봉 게이트</span>' : ''}
       </div>
       <div class="tags">${r.techs.map(t => (t.state === 'off' ? '' : techTag(t))).join('')}
-        ${entries.length ? '' : near.length ? '' : '<span class="tag">눌림 대기</span>'}</div>
+        ${entries.length || near.length ? '' : '<span class="tag">눌림 대기</span>'}</div>
       <div class="sig-rows">
-        <div class="sig-row"><span class="k">타점</span><span class="v">${main.entry ? '$' + fmtPrice(main.entry) : '–'}</span></div>
-        <div class="sig-row"><span class="k">거리</span><span class="v ${main.state === 'entry' ? 'up' : ''}">${distTxt}</span></div>
-        <div class="sig-row"><span class="k">1차 목표</span><span class="v">${main.target1 ? '$' + fmtPrice(main.target1) : '–'}</span></div>
-        <div class="sig-row"><span class="k">실패</span><span class="v dn">${main.fail ? '$' + fmtPrice(main.fail) : '–'}</span></div>
+        <div class="sig-row"><span class="k">타점</span><span class="v">${main.entry ? V('$' + fmtPrice(main.entry)) : '–'}</span></div>
+        <div class="sig-row"><span class="k">거리</span><span class="v ${main.state === 'entry' ? 'up' : ''}">${V(distTxt)}</span></div>
+        <div class="sig-row"><span class="k">1차 목표</span><span class="v">${main.target1 ? V('$' + fmtPrice(main.target1)) : '–'}</span></div>
+        <div class="sig-row"><span class="k">실패</span><span class="v dn">${main.fail ? V('$' + fmtPrice(main.fail)) : '–'}</span></div>
       </div>
-      <div class="sig-note">${esc(main.note || '')}</div>
+      <div class="sig-note">${locked ? 'Pro 라이선스로 열립니다' : esc(main.note || '')}</div>
     </div>
     <div class="mini">
       <canvas data-spark="${idx}"></canvas>
-      <span class="mini-lbl">15m · ${label}</span>
+      <span class="mini-lbl">${TECH[main.id].tf} · ${label}</span>
     </div>`;
   return `<article class="sig ${st} ${state.sel === r.sym ? 'sel' : ''} ${locked ? 'locked' : ''}" data-sym="${r.sym}">
       ${locked ? '<div class="lock-cta"><span class="lk">🔒</span> Pro에서 열립니다 <small>월 9,900원</small></div>' : ''}
@@ -1133,12 +1156,12 @@ async function loadChart(quiet) {
   const sym = state.chart.sym;
   if (!sym) return;
   const tf = state.chart.tf;
-  const box = $('#chartBox');
   $('#chartEmpty').style.display = 'none';
   try {
     const candles = await getKlines(sym, tf, tf === '1d' ? 140 : 200);
+    if (sym !== state.chart.sym || tf !== state.chart.tf) return;   // 늦게 도착한 응답은 버린다
     const r = state.results.find(x => x.sym === sym);
-    const tech = r ? r.techs.find(t => t.id === state.chart.techId) : null;
+    const tech = r ? (r.techs.find(t => t.id === state.chart.techId) || r.techs[0]) : null;
     drawChart(candles, tech);
     renderChartHeader(sym, r);
     renderToday(r, tech);
@@ -1154,6 +1177,10 @@ function renderChartHeader(sym, r) {
     $('#chartPrice').textContent = '$' + fmtPrice(r.price);
     const c = $('#chartChg'); c.textContent = pct(r.chg) + ' · 24h'; c.className = 'mono ' + (r.chg >= 0 ? 'up' : 'dn');
     $('#chartMeta').textContent = '거래대금 ' + fmtVol(r.qv) + ' · ' + (r.gateDay ? '일봉 +15% 정배열' : '일봉 게이트 미충족');
+  } else {
+    $('#chartPrice').textContent = '–';
+    $('#chartChg').textContent = '';
+    $('#chartMeta').textContent = '스캔 대기 · 다음 주기에 다시 계산';
   }
 }
 
@@ -1433,6 +1460,7 @@ window.SignalPulse = {
   demo: () => { state.demo = true; state.chart.sym = null; scanAll(); toast('데모 데이터 모드'); },
   key: (payload) => 'SP-' + payload + '-' + keyChecksum(payload)
 };
+window.__sp = { state: state, getKlines: getKlines, loadChart: loadChart, CONFIG: CONFIG };
 
 async function boot() {
   bind();
