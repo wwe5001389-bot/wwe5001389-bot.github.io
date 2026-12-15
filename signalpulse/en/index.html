@@ -938,7 +938,8 @@ function demoData() {
   ];
   const rand = (a, b) => a + Math.random() * (b - a);
   const tickers = seedList.map(([s, c]) => {
-    const p = s.startsWith('RIVER') ? 3.42 : s.startsWith('FIGHT') ? 0.084 : s.startsWith('EDEN') ? 0.62 :
+    const p = s.startsWith('BTC') ? 45000 : s.startsWith('ETH') ? 1400 :
+      s.startsWith('RIVER') ? 3.42 : s.startsWith('FIGHT') ? 0.084 : s.startsWith('EDEN') ? 0.62 :
       s.startsWith('TAIKO') ? 0.41 : s.startsWith('ZEC') ? 512 : s.startsWith('SOL') ? 178 : s.startsWith('DOGE') ? 0.16 :
         s.startsWith('XRP') ? 2.31 : s.startsWith('SUI') ? 3.6 : 0.021;
     return { symbol: s, price: p, chg: c, qv: rand(60e6, 480e6), leader: c >= 15 && true };
