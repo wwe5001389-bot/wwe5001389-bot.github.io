@@ -1093,14 +1093,16 @@ function signalCard(r, idx, locked) {
 function renderSignals() {
   const box = $('#signalList');
   const pro = isPro();
-  let list = state.results.filter(r => r.techs.some(t => t.state !== 'off'));
+  // 신호는 사용자 기준과 같은 우주에서만: 일봉 +15% 급등·정배열이거나 24h +15%·$50M 주도 코인
+  const base = state.results.filter(r => (r.gateDay || r.leader) && r.techs.some(t => t.state !== 'off'));
+  let list = base;
   if (state.filter !== 'all') list = list.filter(r => r.techs.some(t => t.id === state.filter && t.state !== 'off'));
-  const withEntry = state.results.filter(r => r.techs.some(t => t.state === 'entry'));
+  const withEntry = base.filter(r => r.techs.some(t => t.state === 'entry'));
   $('#mbNear').textContent = withEntry.length + '개';
   $('#signalCount').textContent = list.length + '건 · 타점 ' + withEntry.length;
 
   if (!list.length) {
-    box.innerHTML = '<div class="empty">조건에 맞는 타점이 지금은 없습니다.<br>기법은 하루에도 몇 번씩만 자리를 줍니다. 억지로 사지 마세요.</div>';
+    box.innerHTML = '<div class="empty">지금은 조건에 맞는 타점이 없습니다.<br>일봉 +15% 급등·정배열 종목에서만 자리를 잡습니다. 억지로 사지 마세요.</div>';
     $('#listFoot').innerHTML = '';
     return;
   }
@@ -1109,7 +1111,7 @@ function renderSignals() {
     const r = list[+cv.dataset.spark];
     if (r) drawSpark(cv, r.spark, r.chg >= 0);
   });
-  $('#listFoot').innerHTML = `<span>스캔 ${state.results.length}종목 · ${isPro() ? 'Pro' : '무료(상위 ' + CONFIG.freeVisible + '건)'}</span>
+  $('#listFoot').innerHTML = `<span>일봉 +15% 정배열 또는 24h +15%·$50M 주도 코인만 · 스캔 ${state.results.length}종목 · ${isPro() ? 'Pro' : '무료(상위 ' + CONFIG.freeVisible + '건)'}</span>
     <span>${pro ? '<button class="btn btn-ghost btn-sm" id="csvBtn">CSV 내보내기</button>' : '잠긴 신호는 Pro에서 열립니다'}</span>`;
   const csv = $('#csvBtn');
   if (csv) csv.onclick = exportCSV;
