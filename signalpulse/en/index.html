@@ -1180,7 +1180,7 @@ function signalCard(r, idx, locked) {
       <span class="mini-lbl">${TECH[main.id].tf} · ${label}</span>
     </div>`;
   return `<article class="sig ${st} ${state.sel === r.sym ? 'sel' : ''} ${locked ? 'locked' : ''}" data-sym="${r.sym}">
-      ${locked ? '<div class="lock-cta"><span class="lk">🔒</span> Unlock with Pro <small>₩9,900/mo</small></div>' : ''}
+      ${locked ? '<div class="lock-cta"><span class="lk">🔒</span> Unlock with Pro <small>$9 / 30 days</small></div>' : ''}
       ${body}
     </article>`;
 }
