@@ -988,6 +988,10 @@ async function scanAll() {
       return b.qv - a.qv;
     });
     state.lastScan = Date.now();
+    // 선택한 종목이 이번 스캔에 없으면 첫 신호로 되돌린다 (차트와 헤더가 어꺅나는 것 방지)
+    if (state.chart.sym && !state.results.some(r => r.sym === state.chart.sym)) {
+      state.chart.sym = null; state.sel = null;
+    }
     renderSignals();
     if (!state.chart.sym && state.results.length) openChart(state.results[0].sym, pickTech(state.results[0]));
     else if (state.chart.sym) loadChart();
